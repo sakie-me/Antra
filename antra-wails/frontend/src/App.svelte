@@ -22,6 +22,7 @@
   import { loadLibraryPrefs, saveLibraryPrefs, setOrder, setSort, setView, toggleExpanded, type ViewKey, type LibraryPrefs, type PlaylistSort } from './lib/libraryPrefs';
   import { thumbFallback } from './lib/thumbFallback';
   import RefreshIcon from './RefreshIcon.svelte';
+  import TopIcon from './TopIcon.svelte';
   import PlaylistSyncButton from './PlaylistSyncButton.svelte';
   import SpotifyItemList, { type LibraryListItem } from './SpotifyItemList.svelte';
   import { playSaved, playFinished, preview as previewSfx, type SfxName } from './lib/sfx';
@@ -658,6 +659,17 @@
     { id: 'nunito',     label: 'themes.fonts.nunito.label',       desc: 'themes.fonts.nunito.desc',                css: "'Nunito',system-ui,sans-serif" },
     { id: 'dyslexic',   label: 'themes.fonts.dyslexic.label', desc: 'themes.fonts.dyslexic.desc', css: "'OpenDyslexic','Comic Sans MS',sans-serif" },
   ];
+  // ── Icon pack for the buttons at the top of the window ──────────────────────
+  // 'original' (the emoji the app always had) writes nothing, so an install that
+  // never touched this setting renders exactly as before.
+  const ICON_PACKS = [
+    { id: 'original', label: 'themes.icons.original.label', desc: 'themes.icons.original.desc' },
+    { id: 'linework', label: 'themes.icons.linework.label', desc: 'themes.icons.linework.desc' },
+  ];
+  function applyIcons(id: string) {
+    config.icons = id === 'linework' ? 'linework' : '';
+    SaveConfig(config);
+  }
   // ── Notification sounds (v1.1.8 FEAT-13) ────────────────────────────────────
   const SOUNDS = [
     { id: 'crystal', icon: '✦', label: 'themes.sounds.crystal.label',  desc: 'themes.sounds.crystal.desc' },
@@ -5069,13 +5081,13 @@
           <!-- A shortcut nobody knows about is a shortcut nobody uses, and there
                is no menu bar here to advertise it. -->
           <button class="pal-chip" on:click={openPalette} title="{$t('app.command_palette_ctrl_k')}"><span>{$t('app.ctrl')}</span><span>K</span></button>
-          <button on:click={openDownloadedMusic} title="{$t('app.downloaded_music')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;">🎵</button>
-          <button on:click={openHistory} title="{$t('app.library_history')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;">🕒</button>
-          <button on:click={() => { showAnalyzer = true; }} title="{$t('app.audio_analyzer')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;">🔬</button>
-          <button on:click={() => { showAvailability = true; availabilityResult = null; availabilityError = ''; }} title="{$t('app.album_availability_studio')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;">🌍</button>
-          <button on:click={() => showThemes = true} title="{$t('app.themes')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;">🎨</button>
-          <button on:click={openFolderSettings} title="{$t('app.library_folder_settings')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;">📁</button>
-          <button bind:this={settingsButtonEl} on:click={openSettings} title="{$t('app.settings')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;">⚙️</button>
+          <button on:click={openDownloadedMusic} title="{$t('app.downloaded_music')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;"><TopIcon name="downloads" pack={config.icons} /></button>
+          <button on:click={openHistory} title="{$t('app.library_history')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;"><TopIcon name="history" pack={config.icons} /></button>
+          <button on:click={() => { showAnalyzer = true; }} title="{$t('app.audio_analyzer')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;"><TopIcon name="analyzer" pack={config.icons} /></button>
+          <button on:click={() => { showAvailability = true; availabilityResult = null; availabilityError = ''; }} title="{$t('app.album_availability_studio')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;"><TopIcon name="availability" pack={config.icons} /></button>
+          <button on:click={() => showThemes = true} title="{$t('app.themes')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;"><TopIcon name="themes" pack={config.icons} /></button>
+          <button on:click={openFolderSettings} title="{$t('app.library_folder_settings')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;"><TopIcon name="folder" pack={config.icons} /></button>
+          <button bind:this={settingsButtonEl} on:click={openSettings} title="{$t('app.settings')}" style="background: rgba(255,255,255,0.05); padding: 6px 10px; font-size: 16px; border-color: rgba(255,255,255,0.1); line-height:1;"><TopIcon name="settings" pack={config.icons} /></button>
           <div style="width: 1px; height: 20px; background: rgba(255,255,255,0.1); margin: 0 2px;"></div>
           <div class="kofi-wrap">
             <button title="{$t('app.support_antra_on_patreon')}" on:click={() => kofiTooltipVisible = !kofiTooltipVisible} style="background: transparent; border: none; padding: 4px 6px; cursor: pointer; display: flex; align-items: center; opacity: 0.7; transition: opacity 0.15s;" on:mouseenter={(e) => e.currentTarget.style.opacity='1'} on:mouseleave={(e) => e.currentTarget.style.opacity='0.7'}>
@@ -6448,6 +6460,31 @@
                 <span class="font-card-desc">{$t(f.desc)}</span>
               </span>
               {#if (config.font || 'antra') === f.id}<span class="font-card-badge">{$t('themes.active')}</span>{/if}
+            </button>
+          {/each}
+        </div>
+      </div>
+
+      <!-- Icons: the buttons at the top of the window -->
+      <div data-setting="icons" class="themes-section">
+        <div class="themes-section-head">
+          <span class="themes-section-label">{$t('themes.icons_title')}</span>
+          <span class="themes-section-sub">{$t('themes.icons_sub')}</span>
+        </div>
+        <div class="font-grid">
+          {#each ICON_PACKS as pk}
+            {@const on = (config.icons || 'original') === pk.id}
+            <button class="font-card{on ? ' font-card--active' : ''}" on:click={() => applyIcons(pk.id)}>
+              <span class="font-card-sample icon-sample">
+                <TopIcon name="downloads" pack={pk.id} size={15} />
+                <TopIcon name="themes" pack={pk.id} size={15} />
+                <TopIcon name="settings" pack={pk.id} size={15} />
+              </span>
+              <span class="font-card-body">
+                <span class="font-card-name">{$t(pk.label)}</span>
+                <span class="font-card-desc">{$t(pk.desc)}</span>
+              </span>
+              {#if on}<span class="font-card-badge">{$t('themes.active')}</span>{/if}
             </button>
           {/each}
         </div>
@@ -11553,6 +11590,8 @@
     background: var(--surface-light);
     color: var(--accent-color);
   }
+  /* Wider than the 42px square of a font card: three icons side by side. */
+  .font-card-sample.icon-sample { width: auto; min-width: 42px; padding: 0 10px; gap: 8px; font-size: 14px; white-space: nowrap; }
   .font-card-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .font-card-name { font-size: 13px; color: var(--text-primary); }
   .font-card-desc { font-size: 11px; line-height: 1.45; color: var(--text-muted); }
