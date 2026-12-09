@@ -1,131 +1,64 @@
-<p align="center">
-  <img src="assets/antra-flow.svg" width="100%" alt="Paste a link, Antra resolves it across six sources, you get a tagged lossless file."/>
-</p>
+# Antra, FLRNCE edition
 
-<p align="center">
-  <img src="assets/antra-showcase.svg" width="100%" alt="The Antra desktop app previewing a playlist, and the Antra website showing a live download."/>
-</p>
+An unofficial fork of [Antra](https://github.com/anandprtp/Antra) (desktop app, v2.0.0) with a set of UI improvements I built because I use the app a lot and wanted it to feel better. The theme, icons and font are optional choices in the style panel, and none of it changes how downloads work.
 
-<p align="center">
-  <sub>🌐 Running live at <a href="https://antra.hoshi.cfd/">antra.hoshi.cfd</a></sub>
-</p>
+The original project README is kept as [README-ANTRA.md](README-ANTRA.md). Antra and its license belong to its author; this fork only adds the work described below.
 
-<p align="center">
-  <strong>A desktop music library builder that turns Spotify, YouTube Music, Apple Music, Amazon Music, Tidal, Qobuz, and Deezer links into a fully tagged local library in FLAC, ALAC, AAC, or MP3.</strong>
-</p>
+I offered these changes to the maintainer on Discord. Antra's README says pull requests may not be merged, which is fair, so they live here for anyone who wants them.
 
-<p align="center">
-  <a href="https://github.com/anandprtp/Antra/releases"><img src="https://img.shields.io/github/v/release/anandprtp/Antra?color=0ea5e9&label=latest&style=flat-square&labelColor=0d1117"/></a>
-  <img src="https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-supported-0ea5e9?style=flat-square&labelColor=0d1117"/>
-  <a href="https://t.me/antraaverse"><img src="https://img.shields.io/badge/Community-Telegram-26A5E4?style=flat-square&labelColor=0d1117&logo=telegram&logoColor=white"/></a>
-  <a href="https://discord.com/invite/gAJ3QymUta"><img src="https://img.shields.io/badge/Community-Discord-5865F2?style=flat-square&labelColor=0d1117&logo=discord&logoColor=white"/></a>
-</p>
+## What I added
 
-<p align="center">
-  <a href="https://github.com/anandprtp/Antra/releases">
-    <img src="https://img.shields.io/badge/⬇_Download_Latest_Release-0ea5e9?style=for-the-badge&labelColor=0d1117"/>
-  </a>
-  &nbsp;
-  <a href="FEATURES.md">
-    <img src="https://img.shields.io/badge/✦_Feature_Guide-7DD3FC?style=for-the-badge&labelColor=0d1117"/>
-  </a>
-</p>
+### 1. Spotify "My Library" rework
 
----
+![Playlist folders as a tree](docs/flrnce/library-folders-tree.jpg)
 
-## What it is
+- Playlist folders shown as a tree, with open folders and their order remembered
+- Three sort modes: Recent, A to Z, and Manual with drag and drop
+- Your Mixes and Followed Artists in Grid, List or Details views
+- Saved albums grouped by artist, with a Details table (columns with no data are hidden)
+- The library is cached locally, so the tab opens instantly and refreshes in the background (the cookie is never stored)
+- One shared refresh icon that spins until done, and a "thumbnail not found" picture for broken covers
 
-Antra is a desktop music library manager. It helps you bring tracks into a tidy local library — automatically tagged with full metadata (title, artist, album, artwork, genre, and lyrics) and filed into a clean `Artist / Album` folder structure that works out of the box with media servers like Navidrome, Jellyfin, and Plex.
+![Saved albums by artist](docs/flrnce/library-albums-by-artist.jpg)
 
-Built-in themes let you set the look and feel from Settings.
+### 2. Hover performance and in-app mirror status
 
-No Python. No setup. One binary.
+- Hovering a cover in Discover no longer lags on Linux (a CSS only fix)
+- The mirror status chip now opens an in-app window with the full status page (7 and 30 day bars) instead of sending you to the browser
 
-```
-Formats:  FLAC · ALAC · AAC · MP3
-Output:   Auto-tagged · artwork + lyrics · media-server ready
-```
+![Mirror status window](docs/flrnce/mirror-status-window.jpg)
 
-→ **[Feature guide](FEATURES.md)**
+### 3. Linework icons
 
----
+An optional set of seven thin SVG icons for the top bar, drawn in the theme colour. Chosen in the style panel, the default stays the original emoji.
 
-## Install
+![Linework top bar](docs/flrnce/top-bar-linework.png)
 
-Download the build for your platform from [Releases](https://github.com/anandprtp/Antra/releases) and run it. No installation required.
+### 4. Paradise Dusk theme (fan-made, bonus)
 
-| Platform | File |
-|---|---|
-| Windows 10+ | `Antra.exe` |
-| macOS 12+ (Apple Silicon) | `Antra-macOS.dmg` |
-| macOS 12+ (Intel) | `Antra-macOS-Intel.dmg` |
-| Linux | `Antra-Linux.AppImage` |
+A dark and light theme in hot pink and orange over deep plum, with a dotted background that lifts under the pointer and ripples on click. It costs nothing while idle and switches off with `prefers-reduced-motion`. It lives in a new "Fan-made Themes" section so it is never mistaken for an Antra original, and it brings JetBrains Mono as a font choice (bundled, SIL OFL).
 
-> **Windows Defender flag?** False positive — packaged app bundles sometimes trip AV heuristics. The full source is in this repository and is auditable.
+![Paradise Dusk](docs/flrnce/theme-paradise-dusk.png)
 
----
+![Fan-made Themes section](docs/flrnce/themes-panel-fan-made.png)
 
-## Quick start
+## Branches
 
-1. Launch Antra and pick your music library folder on first run
-2. Choose your preferred output format
-3. Add a link
-4. Press **Add to Library**
+| Branch | What it is |
+| --- | --- |
+| `all-in-one` | Everything below, merged. The one to build if you want it all |
+| `pack1-spotify-library` | Spotify library rework. Base for the others |
+| `pack2-hover-perf` | Cheaper cover hover |
+| `pack2-mirror-status` | In-app mirror status window |
+| `pack3-linework-icons` | Linework icon pack |
+| `pack4-paradise-dusk` | Paradise Dusk theme and JetBrains Mono |
 
-Everything is fetched, tagged, and filed into the right folder automatically.
+Each pack sits on top of pack 1 and works on its own. Build instructions are the same as upstream, see [README-ANTRA.md](README-ANTRA.md).
 
----
+Tested on Linux (CachyOS). I have not tried Windows or macOS builds.
 
-## Keep Antra alive
+## Feedback
 
-Antra takes real time to maintain and improve. If it's useful to you, consider becoming a patron:
+Questions and ideas are welcome, you can reach me through [flrnce.me](https://flrnce.me).
 
-<p align="center">
-  <a href="https://www.patreon.com/AntraVerse">
-    <img src="https://img.shields.io/badge/Support_on_Patreon-F96854?style=for-the-badge&logo=patreon&logoColor=white" alt="Support Antra on Patreon"/>
-  </a>
-</p>
-
----
-
-> [!TIP]
-> Star the repo to get notified about new releases directly from GitHub.
-
----
-
-## Contributing
-
-Thank you for your interest in contributing to Antra. At this time I am not actively looking for contributions, and pull requests may not be merged into the main codebase. I appreciate the thought and effort behind them regardless.
-
-If you have found a bug or have a feature idea, feel free to open an issue and I will take a look when I can.
-
----
-
-## Disclaimer
-
-This repository and its contents are provided strictly for educational and research purposes. The software is provided "as-is" without warranty of any kind, express or implied, as stated in the LICENSE file.
-
-- No copyrighted content is hosted, stored, mirrored, or distributed by this repository.
-- Users are solely responsible for ensuring that their use of this software is properly authorised and complies with all applicable laws, regulations, and third-party terms of service.
-- This software is provided free of charge by the maintainer. If you paid a third party for access to this software in its original form from this repository, you may have been misled. Any redistribution or commercial use by third parties must comply with the terms of the repository license. No affiliation, endorsement, or support by the maintainer is implied unless explicitly stated in writing.
-- Antra is an independent project. It is not affiliated with, endorsed by, or connected to any other project or version on other platforms that may share a similar name. The maintainer has no control over or responsibility for third-party projects.
-- The author(s) disclaim all liability for any direct, indirect, incidental, or consequential damages arising from the use or misuse of this software. Users assume all risk associated with its use.
-- If you are a copyright holder or authorised representative and believe this repository infringes upon your rights, please contact the maintainer with sufficient detail (including relevant URLs and proof of ownership). The matter will be promptly investigated and appropriate action taken, which may include removal of the referenced material.
-
----
-
-## Shoutout to the Day Ones
-
-Huge thanks to these folks for bringing new ideas, feedback, and testing the beta builds before everyone else:
-
-<p align="center">
-  <a href="https://github.com/rafaelmolivebh">@rafaelmolivebh</a> &nbsp;·&nbsp;
-  <a href="https://github.com/robarnoldio">@robarnoldio</a> &nbsp;·&nbsp;
-  <a href="https://github.com/mishrabiswajit">@mishrabiswajit</a>
-</p>
-
----
-
-<p align="center">
-  <sub>Built with ❤️ by <a href="https://github.com/anandprtp">Hoshiyaar Singh</a> · <a href="https://github.com/anandprtp/Antra/issues">Report an Issue</a> · <a href="https://t.me/antraaverse">Telegram</a> · <a href="https://discord.gg/gAJ3QymUta">Discord</a></sub>
-</p>
+Made by FLRNCE.
