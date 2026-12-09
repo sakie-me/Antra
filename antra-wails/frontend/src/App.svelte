@@ -24,6 +24,7 @@
   import RefreshIcon from './RefreshIcon.svelte';
   import PlaylistSyncButton from './PlaylistSyncButton.svelte';
   import SpotifyItemList, { type LibraryListItem } from './SpotifyItemList.svelte';
+  import DotField from './DotField.svelte';
   import { playSaved, playFinished, preview as previewSfx, type SfxName } from './lib/sfx';
   // v2.0.0 PORT-1 — command palette. The matcher is DOM-free so the test can
   // execute the SHIPPED functions under node instead of re-implementing them.
@@ -379,6 +380,7 @@
     { id: 'ocean',        label: 'Ocean',        cat: 'original', desc: 'themes.cards.ocean',        colors: ['#09121b','#13202e','#71a8e8'], icon: null, preview: 'linear-gradient(145deg, #09121b 0%, #13202e 55%, #202e3c 100%)', tone: '#f5faff' },
     { id: 'graphite',     label: 'Graphite',     cat: 'original', desc: 'themes.cards.graphite',    colors: ['#101114','#1d1f23','#b7bcc6'], icon: null, preview: 'linear-gradient(145deg, #101114 0%, #1d1f23 55%, #2a2c31 100%)', tone: '#f7fafe' },
     { id: 'sunset',       label: 'Sunset',       cat: 'original', desc: 'themes.cards.sunset',                  colors: ['#190d14','#2a1922','#e091a3'], icon: null, preview: 'linear-gradient(145deg, #190d14 0%, #2a1922 55%, #382630 100%)', tone: '#fff7fb' },
+    { id: 'paradise-dusk', label: 'Paradise Dusk', cat: 'fan', credit: 'FLRNCE', desc: 'themes.cards.paradise_dusk', colors: ['#180c1b','#2a162e','#ff48b4'], icon: null, preview: 'linear-gradient(145deg, #180c1b 0%, #2a162e 55%, #3b2541 100%)', tone: '#fef7ff' },
     { id: 'spotify',      label: 'Spotify',      cat: 'service',  desc: 'themes.cards.spotify', colors: ['#111111','#1f1f1f','#1ed760'], icon: null, preview: 'linear-gradient(145deg, #111111 0%, #1f1f1f 55%, #2c2c2c 100%)', tone: '#f9f9f9' },
     { id: 'tidal',        label: 'TIDAL',        cat: 'service',  desc: 'themes.cards.tidal',      colors: ['#0f1215','#1b2024','#8ae5ff'], icon: '/icons/tidal.webp', preview: 'linear-gradient(145deg, #0f1215 0%, #1b2024 55%, #282d32 100%)', tone: '#f5faff' },
     { id: 'qobuz',        label: 'Qobuz',        cat: 'service',  desc: 'themes.cards.qobuz',    colors: ['#0b121b','#16202d','#3d7fe3'], icon: '/icons/qobuz.png', preview: 'linear-gradient(145deg, #0b121b 0%, #16202d 55%, #222d3b 100%)', tone: '#f6faff' },
@@ -453,6 +455,17 @@
     else if (id === CUSTOM_THEME_ID) paintThemeSeed(customSeed);
     rememberAppearance(id || 'antra', config.mode || 'system');
     SaveConfig(config);
+  }
+
+  // A theme can bring its own typeface. Choosing the theme (card or palette)
+  // switches to it; after that the typeface stays the user's to change, and
+  // nothing re-forces it at launch or while the theme remains active.
+  const THEME_FONT: Record<string, string> = { 'paradise-dusk': 'jetbrains' };
+  function pickTheme(id: string) {
+    const changed = config.theme !== id;
+    applyTheme(id);
+    const font = THEME_FONT[id];
+    if (changed && font && config.font !== font) applyFont(font);
   }
 
   // ── Artwork theme (v2.0.0 THEME-3) ────────────────────────────────────────
@@ -657,6 +670,7 @@
     { id: 'system',     label: 'themes.fonts.system.label',       desc: 'themes.fonts.system.desc',  css: "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif" },
     { id: 'nunito',     label: 'themes.fonts.nunito.label',       desc: 'themes.fonts.nunito.desc',                css: "'Nunito',system-ui,sans-serif" },
     { id: 'dyslexic',   label: 'themes.fonts.dyslexic.label', desc: 'themes.fonts.dyslexic.desc', css: "'OpenDyslexic','Comic Sans MS',sans-serif" },
+    { id: 'jetbrains',  label: 'themes.fonts.jetbrains.label', desc: 'themes.fonts.jetbrains.desc', css: "'JetBrains Mono','Fira Code','Consolas',monospace" },
   ];
   // ── Notification sounds (v1.1.8 FEAT-13) ────────────────────────────────────
   const SOUNDS = [
@@ -4720,7 +4734,7 @@
         label: tr('palette.cmd.theme', { name: t.label }),
         hint: (config.theme || 'antra') === t.id ? tr('palette.hint.current') : '',
         keywords: ['colour', 'color', 'appearance', tr(t.desc)],
-        run: () => applyTheme(t.id),
+        run: () => pickTheme(t.id),
       });
     });
     FONTS.forEach(f => {
@@ -5056,6 +5070,7 @@
     </div>
   </main>
 {:else}
+  <DotField />
   <main class="app">
     <div class="header">
       <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -6570,7 +6585,7 @@
             {@const live = artworkCardColors(artworkSeed, config.mode || 'system')}
             <button
               class="theme-card{config.theme === th.id ? ' theme-card--active' : ''}"
-              on:click={() => applyTheme(th.id)}
+              on:click={() => pickTheme(th.id)}
             >
               <div class="theme-card-preview"
                    style="background:{live ? `linear-gradient(145deg, ${live[0]} 0%, ${live[1]} 55%, ${live[2]} 100%)` : th.preview}; color:{th.tone};">
@@ -6608,7 +6623,7 @@
             {@const live = customCardColors(customSeed, config.mode || 'system')}
             <button
               class="theme-card custom-theme-card{config.theme === th.id ? ' theme-card--active' : ''}"
-              on:click={() => applyTheme(th.id)}
+              on:click={() => pickTheme(th.id)}
             >
               <div class="theme-card-preview"
                    style="background:{live ? `linear-gradient(145deg, ${live[0]} 0%, ${live[1]} 55%, ${live[2]} 100%)` : th.preview}; color:{th.tone};">
@@ -6692,7 +6707,7 @@
           {#each THEMES.filter(th => th.cat === 'original') as th}
             <button
               class="theme-card{config.theme === th.id || (!config.theme && th.id === 'antra') ? ' theme-card--active' : ''}"
-              on:click={() => applyTheme(th.id)}
+              on:click={() => pickTheme(th.id)}
             >
               <div class="theme-card-preview" style="background:{th.preview}; color:{th.tone};">
                 <div class="theme-card-preview-top">
@@ -6728,7 +6743,7 @@
           {#each THEMES.filter(th => th.cat === 'service') as th}
             <button
               class="theme-card{config.theme === th.id ? ' theme-card--active' : ''}"
-              on:click={() => applyTheme(th.id)}
+              on:click={() => pickTheme(th.id)}
             >
               <div class="theme-card-preview" style="background:{th.preview}; color:{th.tone};">
                 <div class="theme-card-preview-top">
@@ -6758,6 +6773,50 @@
               {#if config.theme === th.id}
                 <div class="theme-card-active-badge">{$t('themes.active')}</div>
               {/if}
+            </button>
+          {/each}
+        </div>
+      </div>
+      <div class="themes-section">
+        <div class="themes-section-head">
+          <span class="themes-section-label">{$t('themes.fan_made')}</span>
+          <span class="themes-section-sub">{$t('themes.fan_made_sub')}</span>
+        </div>
+        <div class="themes-grid">
+          {#each THEMES.filter(th => th.cat === 'fan') as th}
+            <button
+              class="theme-card{config.theme === th.id ? ' theme-card--active' : ''}"
+              on:click={() => pickTheme(th.id)}
+            >
+              <div class="theme-card-preview" style="background:{th.preview}; color:{th.tone};">
+                <div class="theme-card-preview-top">
+                  <span class="theme-card-preview-pill"></span>
+                  <span class="theme-card-preview-pill"></span>
+                  <span class="theme-card-preview-pill"></span>
+                </div>
+                <div class="theme-card-preview-lines">
+                  <span style="width:68%;"></span>
+                  <span style="width:48%;"></span>
+                </div>
+              </div>
+              <div class="theme-card-swatches">
+                {#each th.colors as c}
+                  <div class="theme-card-swatch" style="background:{c};"></div>
+                {/each}
+              </div>
+              <div style="display:flex; align-items:center; gap:6px; margin-top:2px;">
+                {#if th.icon}
+                  <img src={th.icon} alt="" class="theme-card-icon" />
+                {:else}
+                  <div style="width:14px; height:14px; border-radius:50%; background:{th.colors[2]}; flex-shrink:0; opacity:0.9;"></div>
+                {/if}
+                <div class="theme-card-name">{th.label}</div>
+              </div>
+              <div class="theme-card-desc">{$t(th.desc)}</div>
+              {#if config.theme === th.id}
+                <div class="theme-card-active-badge">{$t('themes.active')}</div>
+              {/if}
+              {#if th.credit}<div class="theme-card-credit">{$t('themes.by', { name: th.credit })}</div>{/if}
             </button>
           {/each}
         </div>
@@ -11809,6 +11868,7 @@
   @media (max-width: 720px) {
     .custom-theme-row { grid-template-columns: 1fr; }
   }
+  .theme-card-credit { margin-top: 6px; font-size: 10px; letter-spacing: 0.06em; color: var(--text-muted); }
   .theme-card-active-badge {
     font-size: 9px;
     font-weight: 700;

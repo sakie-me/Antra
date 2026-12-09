@@ -15,6 +15,13 @@
   font-style: normal;
   font-display: swap;
 }
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('./assets/fonts/jetbrains-mono-var.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
 
 
 /* ══ THEME ENGINE (v2.0.0 THEME-1) ═══════════════════════════════════════════
@@ -270,6 +277,27 @@
   --a2-h:     4.188;
 }
 
+/* Paradise Dusk (hot pink to orange on deep plum) */
+:root[data-theme="paradise-dusk"] {
+  --n-h:      321;
+  --n-cf:     2;     /* neutral chroma factor: 0 = fully desaturated */
+  --n-cf-hi:  0.7;   /* near-white tier, clipped back into sRGB */
+  --a1-l:     0.7;
+  --a1-c:     0.24;
+  --a1-h:     349.7;
+  --a2-l:     0.72;
+  --a2-c:     0.19;
+  --a2-h:     32.5;
+}
+
+/* The Paradise Dusk theme draws a dotted canvas between the page ground and the
+   interface (DotField.svelte, z-index -1). The app shell paints the same ground
+   colour itself, which would hide it, so in this theme only the shell lets the
+   ground show through. The colour underneath is identical. */
+:root[data-theme="paradise-dusk"] main[class] {
+  background-color: transparent;
+}
+
 /* Spotify */
 :root[data-theme="spotify"] {
   --n-h:      89.876;
@@ -474,6 +502,13 @@
    macOS, and the desktop's configured UI font on Linux. */
 :root[data-font="system"] {
   --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* JetBrains Mono (bundled, SIL OFL). A font choice like the others, so it
+   works with every theme. */
+:root[data-font="jetbrains"] {
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+  --font-ui: var(--font-mono);
 }
 
 :root[data-font="nunito"] {
