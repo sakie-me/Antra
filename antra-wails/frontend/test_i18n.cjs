@@ -379,11 +379,12 @@ let scriptBody = SCRIPT.replace(/\/\*[\s\S]*?\*\//g, ' ')
 scriptBody = maskCalls(scriptBody, 'addLog');
 scriptBody = maskCalls(scriptBody, 'console\\.[a-z]+');
 
-/* Budget 26, and it is an INVENTORY rather than a tolerance — every survivor is
+/* Budget 28, and it is an INVENTORY rather than a tolerance: every survivor is
    named here:
-     * brand names in the theme / source tables: `Apple Music` x3, `Amazon Music`;
-     * CSS: one `(prefers-color-scheme: light)` media query, the three font
-       stacks in FONTS, and the `input, select, textarea, button` focus selector;
+     * brand names in the theme / source tables: `Apple Music` x3, `Amazon Music`,
+       `Paradise Dusk` (a theme name);
+     * CSS: one `(prefers-color-scheme: light)` media query, the four font
+       stacks in FONTS (the fourth is JetBrains Mono), and the `input, select, textarea, button` focus selector;
      * TEMPLATE_DEMO's seven sample values (`Come Together`, `The Beatles` x4,
        `Abbey Road`, `Apple Corps`, `Road Trip`) — demo DATA for the filename
        preview, not UI copy;
@@ -394,7 +395,7 @@ scriptBody = maskCalls(scriptBody, 'console\\.[a-z]+');
        `log out`). Labels and descriptions are translated; the keyword lists are
        extra English search aliases and cost a non-English user nothing.
    Lower this when something real is extracted; never raise it to pass. */
-const SCRIPT_BUDGET = 26;
+const SCRIPT_BUDGET = 28;
 
 /* A single left-to-right walk, tracking quote state and escapes. A regex here
    pairs the CLOSING quote of one literal with the OPENING quote of the next

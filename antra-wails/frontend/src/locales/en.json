@@ -1260,6 +1260,7 @@
     "base_neutral_accent": "Base Neutral × Accent",
     "base_neutral_aria": "Base neutral: {name}",
     "buttons_links_and_highlights_lightness": "Buttons, links and highlights. Lightness is fixed by the ramp, so every accent reads at the same contrast.",
+    "by": "by {name}",
     "cards": {
       "amazon_music": "Amazon Music blue, modern slate panels, and a cleaner streaming-app look.",
       "antra": "Midnight jade with polished glass surfaces and a vivid aqua edge.",
@@ -1270,6 +1271,7 @@
       "ember": "Burnished copper, smoked cacao, and warm lounge lighting.",
       "graphite": "Refined monochrome with silver ink and gallery-style restraint.",
       "ocean": "Ink-blue depth with steel-blue highlights and cool contrast.",
+      "paradise_dusk": "Hot pink fading to orange over deep plum. A dance floor at dusk.",
       "qobuz": "Editorial navy, hi-fi blue, and a more premium liner-note feel.",
       "spotify": "Closer to Spotify itself: charcoal layers, sharp type, green only on action.",
       "sunset": "Plum dusk, rose glow, and a softer golden finish.",
@@ -1280,6 +1282,8 @@
     "derived_from_cover_art": "Derived From Cover Art",
     "dynamic": "DYNAMIC",
     "every_theme_has_a_light_and_a_dark": "Every theme has a light and a dark ground",
+    "fan_made": "FAN-MADE THEMES",
+    "fan_made_sub": "Made by fans, not by the Antra team",
     "fonts": {
       "antra": {
         "desc": "The default. Fixed-width, keeps the activity log in neat columns.",
@@ -1288,6 +1292,10 @@
       "dyslexic": {
         "desc": "Weighted letter bottoms to reduce swapping. Applies everywhere, including the log.",
         "label": "OpenDyslexic"
+      },
+      "jetbrains": {
+        "desc": "Fixed-width with a tall x-height. Crisp at small sizes, and the log keeps its columns.",
+        "label": "JetBrains Mono"
       },
       "nunito": {
         "desc": "Rounded and soft. Easier for long browsing sessions.",
