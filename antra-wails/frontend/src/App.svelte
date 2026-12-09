@@ -11148,7 +11148,8 @@
     border: 1px solid oklch(var(--bord-tint-l) var(--tint-c) var(--tint-h) / 0.05);
     border-radius: 12px;
     padding: 12px;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    /* Only what actually animates: `all` also re-ran the big drop shadow. */
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s, border-color 0.3s;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -11170,6 +11171,7 @@
     border-radius: 8px;
     overflow: hidden;
     background: rgba(0, 0, 0, 0.2);
+    transform: translateZ(0); /* own layer: the rounded clip stays cheap while the cover scales */
   }
 
   .discovery-artwork {
@@ -11189,13 +11191,15 @@
     left: 0;
     width: 100%;
     height: 100%;
-    background: rgba(0, 0, 0, 0.4);
+    background: rgba(0, 0, 0, 0.45);
     display: flex;
     align-items: center;
     justify-content: center;
     opacity: 0;
     transition: opacity 0.3s ease;
-    backdrop-filter: blur(2px);
+    /* No backdrop-filter here: a 2px blur over a cover that is scaling under
+       the pointer is re-computed every frame and made hovering laggy. The
+       scrim alone reads the same. */
   }
 
   .discovery-card:hover .discovery-play-overlay {
