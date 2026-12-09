@@ -198,6 +198,8 @@ export const SETTINGS_CATALOG: SettingEntry[] = [
     desc: 'settings.catalog.mode.desc' },
   { id: 'font', label: 'settings.catalog.font.label', surface: 'themes', group: 'settings.groups.appearance',
     desc: 'settings.catalog.font.desc' },
+  { id: 'icons', label: 'settings.catalog.icons.label', surface: 'themes', group: 'settings.groups.appearance',
+    desc: 'settings.catalog.icons.desc' },
   { id: 'language', label: 'settings.catalog.language.label', surface: 'themes', group: 'settings.groups.appearance',
     desc: 'settings.catalog.language.desc' },
   { id: 'notify_sound', label: 'settings.catalog.notify_sound.label', surface: 'themes', group: 'settings.groups.notification_sound',

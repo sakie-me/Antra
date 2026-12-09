@@ -65,6 +65,7 @@ export namespace main {
 	    theme?: string;
 	    mode?: string;
 	    font?: string;
+	    icons?: string;
 	    language?: string;
 	    log_panel_width?: number;
 	    custom_base?: string;
@@ -180,6 +181,7 @@ export namespace main {
 	        this.theme = source["theme"];
 	        this.mode = source["mode"];
 	        this.font = source["font"];
+	        this.icons = source["icons"];
 	        this.language = source["language"];
 	        this.log_panel_width = source["log_panel_width"];
 	        this.custom_base = source["custom_base"];

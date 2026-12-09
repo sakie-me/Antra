@@ -782,6 +782,10 @@
         "desc": "Interface font, including OpenDyslexic.",
         "label": "Typeface"
       },
+      "icons": {
+        "desc": "Icon style of the buttons at the top of the window.",
+        "label": "Icons"
+      },
       "illegal_character_replacement": {
         "desc": "What to substitute for characters the filesystem will not accept.",
         "label": "Illegal character replacement"
@@ -1294,6 +1298,18 @@
         "label": "System"
       }
     },
+    "icons": {
+      "linework": {
+        "desc": "One thin line style, drawn in the colour of the theme.",
+        "label": "Linework"
+      },
+      "original": {
+        "desc": "The emoji the app has always used.",
+        "label": "Original"
+      }
+    },
+    "icons_sub": "The buttons at the top of the window",
+    "icons_title": "Icons",
     "language": "Language",
     "language_help": "Antra is English-only for now. Translations are welcome: the whole interface lives in one JSON file per language. Download logs stay in English on purpose, so a bug report is readable by whoever has to fix it.",
     "language_sub": "What the interface is written in",

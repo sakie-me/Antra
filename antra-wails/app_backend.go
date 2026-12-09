@@ -109,6 +109,7 @@ type Config struct {
 	// "" = system (follow the OS), "light", "dark".  v2.0.0 THEME-2
 	Mode             string `json:"mode,omitempty"`
 	Font             string `json:"font,omitempty"`
+	Icons            string `json:"icons,omitempty"`
 	// UI language (v2.0.0 SF-3). "" = follow the OS, which the webview reports
 	// via navigator.language on all three platforms — so this needs no Go binding.
 	// A plain string like Theme/Mode, not a *string: "" is itself the meaningful
