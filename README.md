@@ -1,4 +1,4 @@
-# Antra, FLRNCE edition
+# Antra, SAKIΞ edition
 
 An unofficial fork of [Antra](https://github.com/anandprtp/Antra) (desktop app, v2.0.0) with a set of UI improvements I built because I use the app a lot and wanted it to feel better. The theme, icons and font are optional choices in the style panel, and none of it changes how downloads work.
 
@@ -63,6 +63,6 @@ Tested on Linux (CachyOS). I have not tried Windows or macOS builds.
 
 ## Feedback
 
-Questions and ideas are welcome, you can reach me through [flrnce.me](https://flrnce.me).
+Questions and ideas are welcome, you can reach me through [sakie.me](https://sakie.me).
 
-Made by FLRNCE.
+Made by SAKIΞ.
