@@ -38,6 +38,10 @@ An optional set of seven thin SVG icons for the top bar, drawn in the theme colo
 
 A dark and light theme in hot pink and orange over deep plum, with a dotted background that lifts under the pointer and ripples on click. It costs nothing while idle and switches off with `prefers-reduced-motion`. It lives in a new "Fan-made Themes" section so it is never mistaken for an Antra original, and it brings JetBrains Mono as a font choice (bundled, SIL OFL).
 
+The dotted background follows the pointer and ripples on every click:
+
+![Paradise Dusk, pointer and click](docs/flrnce/paradise-dusk-cursor-and-click.gif)
+
 ![Paradise Dusk](docs/flrnce/theme-paradise-dusk.png)
 
 ![Fan-made Themes section](docs/flrnce/themes-panel-fan-made.png)
