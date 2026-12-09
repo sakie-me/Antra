@@ -12,10 +12,18 @@
   // opaque set id, never a path.
   import { DeletePlaylistOrphans } from '../wailsjs/go/main/App.js';
   import { parsePlaylistFile, buildImportPayload, MAX_ROWS as IMPORT_MAX_ROWS, type ImportResult } from './lib/importer';
-  import { ScanFolder, AnalyzeAudio, PickAnalyzerFiles, WriteFile, GetArtistDiscography, SearchArtists, GetSlskdWebUIInfo, GetDownloadedMusicLibrary, GetDownloadedRelease, GetSupportStatus, GetAlbumAvailability, GetSpotifyLibrary, GetAppleMusicLibrary, RunAutoSync, GetTrackLyrics, GetKeyInfo, ValidateKey, StartDeviceLogin, PollDeviceLogin, SignOutDevice, RenewDeviceTokenIfNeeded, GetDeviceAccountStatus, ExtractArtworkSeed, CustomThemeSeed, CustomThemeTable } from '../wailsjs/go/main/App.js';
+  import { ScanFolder, AnalyzeAudio, PickAnalyzerFiles, WriteFile, GetArtistDiscography, SearchArtists, GetSlskdWebUIInfo, GetDownloadedMusicLibrary, GetDownloadedRelease, GetSupportStatus, GetAlbumAvailability, GetSpotifyLibrary, GetCachedSpotifyLibrary, GetAppleMusicLibrary, RunAutoSync, GetTrackLyrics, GetKeyInfo, ValidateKey, StartDeviceLogin, PollDeviceLogin, SignOutDevice, RenewDeviceTokenIfNeeded, GetDeviceAccountStatus, ExtractArtworkSeed, CustomThemeSeed, CustomThemeTable } from '../wailsjs/go/main/App.js';
   import { EventsOn, BrowserOpenURL, ClipboardGetText, ClipboardSetText } from '../wailsjs/runtime/runtime.js';
   import type { main } from '../wailsjs/go/models';
   import AntraLogo from './AntraLogo.svelte';
+  import SpotifyPlaylistFolder from './SpotifyPlaylistFolder.svelte';
+  import SpotifySavedAlbumViews from './SpotifySavedAlbumViews.svelte';
+  import { buildSpotifyPlaylistTree, sortPlaylistTree, snapshotOrder, type SpotifyAlbumItem, type SpotifyPlaylistFolder as SpotifyFolderNode } from './spotifyLibrary';
+  import { loadLibraryPrefs, saveLibraryPrefs, setOrder, setSort, setView, toggleExpanded, type ViewKey, type LibraryPrefs, type PlaylistSort } from './lib/libraryPrefs';
+  import { thumbFallback } from './lib/thumbFallback';
+  import RefreshIcon from './RefreshIcon.svelte';
+  import PlaylistSyncButton from './PlaylistSyncButton.svelte';
+  import SpotifyItemList, { type LibraryListItem } from './SpotifyItemList.svelte';
   import { playSaved, playFinished, preview as previewSfx, type SfxName } from './lib/sfx';
   // v2.0.0 PORT-1 — command palette. The matcher is DOM-free so the test can
   // execute the SHIPPED functions under node instead of re-implementing them.
@@ -1221,15 +1229,9 @@
     owner_id: string;
     is_algorithmic: boolean;
     description?: string;
+    folder_path?: Array<{ id: string; name: string }>;
   }
-  interface SpotifyAlbumItem {
-    id: string;
-    name: string;
-    url: string;
-    image_url?: string;
-    artists?: string;
-    year?: number;
-  }
+  // SpotifyAlbumItem lives in ./spotifyLibrary (shared with the album views).
   interface SpotifyArtistItem {
     id: string;
     name: string;
@@ -1243,14 +1245,90 @@
     followed_artists?: SpotifyArtistItem[];
   }
   let spotifyLibrary: SpotifyLibraryData | null = null;
+  let spotifyPlaylistTree: SpotifyFolderNode[] = [];
+  $: spotifyPlaylistTree = buildSpotifyPlaylistTree(
+    (spotifyLibrary?.playlists || []).filter((playlist) => !playlist.is_algorithmic),
+  );
+  // URLs with auto-sync on, as a Set the playlist tree can watch: a function
+  // prop would not tell the child to re-render when config.tracked_playlists
+  // changes, and the ↺ buttons would keep a stale colour.
+  let syncingUrls: Set<string> = new Set();
+  // Remembered display choices for the playlist tree: which folders are open
+  // (default closed), the sort mode, and the manual order. See lib/libraryPrefs.
+  let libPrefs: LibraryPrefs = loadLibraryPrefs();
+  function updateLibPrefs(next: LibraryPrefs) {
+    libPrefs = next;
+    saveLibraryPrefs(next);
+  }
+  // (no TypeScript syntax allowed in the markup, hence a function)
+  function chooseSort(mode: string) {
+    // Switching to manual from another mode starts from what is on screen, so
+    // the list does not jump around under the user's cursor.
+    if (mode === 'manual' && libPrefs.sort !== 'manual' && Object.keys(libPrefs.order).length === 0) {
+      updateLibPrefs(setSort({ ...libPrefs, order: snapshotOrder(sortedPlaylistTree) }, 'manual'));
+    } else {
+      updateLibPrefs(setSort(libPrefs, mode as PlaylistSort));
+    }
+  }
+  // Dragging a playlist or folder IS the request for manual order: switch to it
+  // (starting from the order on screen) instead of making the user do it first.
+  function onReorder(scope: string, ids: string[]) {
+    const base = libPrefs.sort === 'manual'
+      ? libPrefs
+      : setSort({ ...libPrefs, order: snapshotOrder(sortedPlaylistTree) }, 'manual');
+    updateLibPrefs(setOrder(base, scope, ids));
+  }
+  function chooseView(key: string, value: string) { updateLibPrefs(setView(libPrefs, key as ViewKey, value)); }
+  $: expandedFolders = new Set(libPrefs.expanded);
+  $: sortedPlaylistTree = sortPlaylistTree(spotifyPlaylistTree, libPrefs.sort, libPrefs.order);
+  $: syncingUrls = new Set(
+    ((config.tracked_playlists || []) as any[])
+      .filter((p: any) => p.sync_enabled !== false)
+      .map((p: any) => p.url as string),
+  );
   let spotifyLibraryLoading = false;
   let spotifyLibraryError = '';
+  // Short result line under the service tabs (refresh done / failed).
+  let libNotice = '';
+  let libNoticeTimer: ReturnType<typeof setTimeout> | undefined;
+  function showLibNotice(message: string) {
+    libNotice = message;
+    clearTimeout(libNoticeTimer);
+    libNoticeTimer = setTimeout(() => { libNotice = ''; }, 6000);
+  }
 
   // Per-section collapse state for the My Library tab (false = expanded)
   let libMixesCollapsed = false;
   let libPlaylistsCollapsed = false;
   let libAlbumsCollapsed = false;
   let libArtistsCollapsed = false;
+  $: savedAlbumsView = libPrefs.views.albums as 'list' | 'artist' | 'details';
+  $: mixesView = libPrefs.views.mixes;
+  $: artistsView = libPrefs.views.artists;
+  const LIKED_URL = 'https://open.spotify.com/collection/tracks';
+  // Your Mixes as one flat list (Liked Songs first), for the list / details views.
+  let mixItems: LibraryListItem[] = [];
+  $: mixItems = spotifyLibrary ? [
+    {
+      key: 'liked', name: $t('app.liked_songs'), url: LIKED_URL, glyph: '♥', liked: true, syncable: true,
+      subtitle: $t('common.n_tracks', { count: spotifyLibrary.liked_songs_count }),
+      kindLabel: $t('app.kind_liked'), track_count: spotifyLibrary.liked_songs_count,
+    },
+    ...spotifyLibrary.playlists.filter((p) => p.is_algorithmic).map((p): LibraryListItem => ({
+      key: p.id || p.url, name: p.name, url: p.url, image_url: p.image_url, glyph: '♫', syncable: true, algorithmic: true,
+      subtitle: p.track_count > 0 ? $t('common.n_tracks', { count: p.track_count }) : $t('discover.playlist'),
+      kindLabel: $t('app.kind_mix'), track_count: p.track_count, description: p.description,
+    })),
+  ] : [];
+  let artistItems: LibraryListItem[] = [];
+  $: artistItems = (spotifyLibrary?.followed_artists || []).map((a): LibraryListItem => ({
+    key: a.id || a.url, name: a.name, url: a.url, image_url: a.image_url, glyph: '🎤', round: true,
+    subtitle: $t('app.artist'),
+  }));
+  // The list views hand back the item; the sync actions want a playlist-like object.
+  function itemSyncTarget(item: LibraryListItem) {
+    return { url: item.url, name: item.name, artwork_url: '', is_algorithmic: Boolean(item.algorithmic) };
+  }
 
   // Apple Music library state
   interface AppleLibraryPlaylistItem {
@@ -1280,15 +1358,29 @@
       const raw = await GetAppleMusicLibrary();
       const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
       if (data.error) {
-        appleLibraryError = data.error;
+        if (appleLibrary) showLibNotice(tr('app.refresh_library_failed', { error: data.error }));
+        else appleLibraryError = data.error;
       } else {
         appleLibrary = data as AppleLibraryData;
       }
     } catch (e: any) {
-      appleLibraryError = e?.message || String(e);
+      const message = e?.message || String(e);
+      if (appleLibrary) showLibNotice(tr('app.refresh_library_failed', { error: message }));
+      else appleLibraryError = message;
     } finally {
       appleLibraryLoading = false;
     }
+  }
+
+  // Header refresh buttons: spin until the library is really up to date, then
+  // go back to rest (no focus ring left behind). A second click while busy does nothing.
+  function refreshSpotifyLibrary(event: MouseEvent) {
+    (event.currentTarget as HTMLElement).blur();
+    if (!spotifyLibraryLoading) loadSpotifyLibrary();
+  }
+  function refreshAppleLibrary(event: MouseEvent) {
+    (event.currentTarget as HTMLElement).blur();
+    if (!appleLibraryLoading) loadAppleMusicLibrary();
   }
 
   async function loadSpotifyLibrary() {
@@ -1296,15 +1388,28 @@
     spotifyLibraryLoading = true;
     spotifyLibraryError = '';
     try {
+      // Show the copy saved on this machine first (instant), then refresh below
+      // while the header icon spins. Only when nothing is on screen yet.
+      if (!spotifyLibrary) {
+        try {
+          const cachedRaw = await GetCachedSpotifyLibrary();
+          const cached = cachedRaw ? JSON.parse(cachedRaw) : null;
+          if (cached && !cached.error && !spotifyLibrary) spotifyLibrary = cached as SpotifyLibraryData;
+        } catch { /* no usable cache: the normal loader covers it */ }
+      }
       const raw = await GetSpotifyLibrary();
       const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
       if (data.error) {
-        spotifyLibraryError = data.error;
+        // A failed refresh must not wipe a library that is already on screen.
+        if (spotifyLibrary) showLibNotice(tr('app.refresh_library_failed', { error: data.error }));
+        else spotifyLibraryError = data.error;
       } else {
         spotifyLibrary = data as SpotifyLibraryData;
       }
     } catch (e: any) {
-      spotifyLibraryError = e?.message || String(e);
+      const message = e?.message || String(e);
+      if (spotifyLibrary) showLibNotice(tr('app.refresh_library_failed', { error: message }));
+      else spotifyLibraryError = message;
     } finally {
       spotifyLibraryLoading = false;
     }
@@ -5370,6 +5475,7 @@
           {$t('common.apple_music')}
         </button>
       </div>
+      <div class="lib-notice" role="status" aria-live="polite">{libNotice}</div>
 
       {#if libActiveService === 'spotify'}
       {#if !config.spotify_sp_dc}
@@ -5380,12 +5486,12 @@
           <p style="opacity: 0.6;">{$t('app.connect_your_spotify_account_in_settings')}</p>
           <button on:click={() => { showSettings = true; }} style="margin-top: 8px; font-size: 12px;">{$t('app.open_settings')}</button>
         </div>
-      {:else if spotifyLibraryLoading}
+      {:else if spotifyLibraryLoading && !spotifyLibrary}
         <div class="discover-empty" style="margin-top: 24px;">
           <div style="font-size: 28px; margin-bottom: 12px; opacity: 0.4;">⏳</div>
           <p style="opacity: 0.5;">{$t('app.loading_your_spotify_library')}</p>
         </div>
-      {:else if spotifyLibraryError}
+      {:else if spotifyLibraryError && !spotifyLibrary}
         <div class="discover-empty" style="margin-top: 24px;">
           <div style="font-size: 28px; margin-bottom: 12px; opacity: 0.4;">⚠️</div>
           <p style="opacity: 0.7; color: var(--error-color);">{spotifyLibraryError}</p>
@@ -5398,10 +5504,23 @@
             <div class="discover-section-header">
               <button class="lib-collapse-btn" on:click={() => libMixesCollapsed = !libMixesCollapsed} title={libMixesCollapsed ? 'Expand' : 'Collapse'}>{libMixesCollapsed ? '▸' : '▾'}</button>
               <h3 class="discover-section-title">{$t('app.your_mixes')}</h3>
+              <div class="saved-album-view-switch" role="group" aria-label={$t('app.mixes_view_label')}>
+                {#each [['grid', 'app.view_grid'], ['list', 'app.view_list'], ['details', 'app.view_details']] as [mode, label]}
+                  <button class:active={mixesView === mode} aria-pressed={mixesView === mode} on:click={() => chooseView('mixes', mode)}>{$t(label)}</button>
+                {/each}
+              </div>
               <div class="discover-section-rule"></div>
-              <button class="lib-refresh-btn" on:click={loadSpotifyLibrary} disabled={spotifyLibraryLoading} title="{$t('app.refresh_library')}">↺</button>
+              <button class="lib-refresh-btn" class:busy={spotifyLibraryLoading} on:click={refreshSpotifyLibrary} aria-busy={spotifyLibraryLoading} title="{$t('app.refresh_library')}" aria-label={$t('app.refresh_library')}><RefreshIcon size={14} spinning={spotifyLibraryLoading} /></button>
             </div>
-            {#if !libMixesCollapsed}
+            {#if !libMixesCollapsed && mixesView !== 'grid'}
+              <SpotifyItemList
+                items={mixItems}
+                mode={mixesView === 'details' ? 'details' : 'list'}
+                {syncingUrls}
+                on:open={(event) => downloadPlaylistUrl(event.detail.url)}
+                on:toggleSync={(event) => togglePlaylistSync(itemSyncTarget(event.detail))}
+              />
+            {:else if !libMixesCollapsed}
             <div class="discover-grid">
               <!-- Liked Songs card -->
               <!-- svelte-ignore a11y-click-events-have-key-events -->
@@ -5417,12 +5536,12 @@
                   <div class="discovery-title">{$t('app.liked_songs')}</div>
                   <div class="discovery-subtitle">{$t('common.n_tracks', { count: spotifyLibrary.liked_songs_count })}</div>
                 </div>
-                <button
-                  class="lib-sync-pill"
-                  class:active={isPlaylistSyncing('https://open.spotify.com/collection/tracks')}
-                  on:click|stopPropagation={() => togglePlaylistSync({ url: 'https://open.spotify.com/collection/tracks', name: 'Liked Songs', artwork_url: '', is_algorithmic: false })}
-                  title={isPlaylistSyncing('https://open.spotify.com/collection/tracks') ? $t('app.autosync_on_tooltip') : $t('app.autosync_off_tooltip')}
-                >↺</button>
+                <PlaylistSyncButton
+                  variant="card"
+                  name={$t('app.liked_songs')}
+                  syncing={syncingUrls.has(LIKED_URL)}
+                  on:toggleSync={() => togglePlaylistSync({ url: LIKED_URL, name: 'Liked Songs', artwork_url: '', is_algorithmic: false })}
+                />
               </div>
               <!-- Algorithmic playlists -->
               {#each spotifyLibrary.playlists.filter(p => p.is_algorithmic) as pl}
@@ -5431,7 +5550,7 @@
                 <div class="discovery-card lib-card" on:click={() => downloadPlaylistUrl(pl.url)}>
                   <div class="discovery-artwork-wrapper">
                     {#if pl.image_url}
-                      <img src={pl.image_url} alt={pl.name} class="discovery-artwork" loading="lazy" />
+                      <img src={pl.image_url} alt={pl.name} class="discovery-artwork" loading="lazy" use:thumbFallback />
                     {:else}
                       <div class="lib-art-fallback">♫</div>
                     {/if}
@@ -5443,12 +5562,12 @@
                     <div class="discovery-title" title={pl.name}>{pl.name}</div>
                     <div class="discovery-subtitle">{pl.track_count > 0 ? $t('common.n_tracks', { count: pl.track_count }) : $t('discover.playlist')}</div>
                   </div>
-                  <button
-                    class="lib-sync-pill"
-                    class:active={isPlaylistSyncing(pl.url)}
-                    on:click|stopPropagation={() => togglePlaylistSync(pl)}
-                    title={isPlaylistSyncing(pl.url) ? $t('app.autosync_on_tooltip') : $t('app.autosync_off_tooltip')}
-                  >↺</button>
+                  <PlaylistSyncButton
+                    variant="card"
+                    name={pl.name}
+                    syncing={syncingUrls.has(pl.url)}
+                    on:toggleSync={() => togglePlaylistSync(pl)}
+                  />
                 </div>
               {/each}
             </div>
@@ -5462,36 +5581,25 @@
                 <button class="lib-collapse-btn" on:click={() => libPlaylistsCollapsed = !libPlaylistsCollapsed} title={libPlaylistsCollapsed ? 'Expand' : 'Collapse'}>{libPlaylistsCollapsed ? '▸' : '▾'}</button>
                 <h3 class="discover-section-title">{$t('app.your_playlists')}</h3>
                 <span class="lib-section-count">{spotifyLibrary.playlists.filter(p => !p.is_algorithmic).length}</span>
+                <div class="saved-album-view-switch" role="group" aria-label={$t('app.playlist_sort_label')}>
+                  {#each [['recent', 'app.playlist_sort_recent'], ['alpha', 'app.playlist_sort_alpha'], ['manual', 'app.playlist_sort_manual']] as [mode, label]}
+                    <button class:active={libPrefs.sort === mode} aria-pressed={libPrefs.sort === mode} on:click={() => chooseSort(mode)}>{$t(label)}</button>
+                  {/each}
+                </div>
                 <div class="discover-section-rule"></div>
               </div>
               {#if !libPlaylistsCollapsed}
-              <div class="discover-grid">
-                {#each spotifyLibrary.playlists.filter(p => !p.is_algorithmic) as pl}
-                  <!-- svelte-ignore a11y-click-events-have-key-events -->
-                  <!-- svelte-ignore a11y-no-static-element-interactions -->
-                  <div class="discovery-card lib-card" on:click={() => downloadPlaylistUrl(pl.url)}>
-                    <div class="discovery-artwork-wrapper">
-                      {#if pl.image_url}
-                        <img src={pl.image_url} alt={pl.name} class="discovery-artwork" loading="lazy" />
-                      {:else}
-                        <div class="lib-art-fallback">♫</div>
-                      {/if}
-                      <div class="discovery-play-overlay">
-                        <svg width="32" height="32" viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z"/></svg>
-                      </div>
-                    </div>
-                    <div class="discovery-info">
-                      <div class="discovery-title" title={pl.name}>{pl.name}</div>
-                      <div class="discovery-subtitle">{pl.track_count > 0 ? $t('common.n_tracks', { count: pl.track_count }) : $t('discover.playlist')}</div>
-                    </div>
-                    <button
-                      class="lib-sync-pill"
-                      class:active={isPlaylistSyncing(pl.url)}
-                      on:click|stopPropagation={() => togglePlaylistSync(pl)}
-                      title={isPlaylistSyncing(pl.url) ? $t('app.autosync_on_tooltip') : $t('app.autosync_off_tooltip')}
-                    >↺</button>
-                  </div>
-                {/each}
+              <div class="spotify-library-tree">
+                <SpotifyPlaylistFolder
+                  folders={sortedPlaylistTree}
+                  {syncingUrls}
+                  expanded={expandedFolders}
+                  manual={libPrefs.sort === 'manual'}
+                  on:download={(event) => downloadPlaylistUrl(event.detail)}
+                  on:toggleSync={(event) => togglePlaylistSync(event.detail)}
+                  on:toggleFolder={(event) => updateLibPrefs(toggleExpanded(libPrefs, event.detail))}
+                  on:reorder={(event) => onReorder(event.detail.scope, event.detail.ids)}
+                />
               </div>
               {/if}
             </div>
@@ -5504,31 +5612,15 @@
                 <button class="lib-collapse-btn" on:click={() => libAlbumsCollapsed = !libAlbumsCollapsed} title={libAlbumsCollapsed ? 'Expand' : 'Collapse'}>{libAlbumsCollapsed ? '▸' : '▾'}</button>
                 <h3 class="discover-section-title">{$t('app.saved_albums')}</h3>
                 <span class="lib-section-count">{spotifyLibrary.saved_albums.length}</span>
+                <div class="saved-album-view-switch" role="group" aria-label={$t('app.album_view_label')}>
+                  <button class:active={savedAlbumsView === 'list'} aria-pressed={savedAlbumsView === 'list'} on:click={() => chooseView('albums', 'list')}>{$t('app.album_view_list')}</button>
+                  <button class:active={savedAlbumsView === 'artist'} aria-pressed={savedAlbumsView === 'artist'} on:click={() => chooseView('albums', 'artist')}>{$t('app.album_view_artist')}</button>
+                  <button class:active={savedAlbumsView === 'details'} aria-pressed={savedAlbumsView === 'details'} on:click={() => chooseView('albums', 'details')}>{$t('app.album_view_details')}</button>
+                </div>
                 <div class="discover-section-rule"></div>
               </div>
               {#if !libAlbumsCollapsed}
-              <div class="discover-grid">
-                {#each spotifyLibrary.saved_albums as al}
-                  <!-- svelte-ignore a11y-click-events-have-key-events -->
-                  <!-- svelte-ignore a11y-no-static-element-interactions -->
-                  <div class="discovery-card lib-card" on:click={() => downloadPlaylistUrl(al.url)}>
-                    <div class="discovery-artwork-wrapper">
-                      {#if al.image_url}
-                        <img src={al.image_url} alt={al.name} class="discovery-artwork" loading="lazy" />
-                      {:else}
-                        <div class="lib-art-fallback">♫</div>
-                      {/if}
-                      <div class="discovery-play-overlay">
-                        <svg width="32" height="32" viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z"/></svg>
-                      </div>
-                    </div>
-                    <div class="discovery-info">
-                      <div class="discovery-title" title={al.name}>{al.name}</div>
-                      <div class="discovery-subtitle" title={al.artists}>{al.artists || ''}{al.year ? ` · ${al.year}` : ''}</div>
-                    </div>
-                  </div>
-                {/each}
-              </div>
+              <SpotifySavedAlbumViews albums={spotifyLibrary.saved_albums} followedArtists={spotifyLibrary.followed_artists || []} mode={savedAlbumsView} on:download={(event) => downloadPlaylistUrl(event.detail)} />
               {/if}
             </div>
           {/if}
@@ -5540,9 +5632,16 @@
                 <button class="lib-collapse-btn" on:click={() => libArtistsCollapsed = !libArtistsCollapsed} title={libArtistsCollapsed ? 'Expand' : 'Collapse'}>{libArtistsCollapsed ? '▸' : '▾'}</button>
                 <h3 class="discover-section-title">{$t('app.followed_artists')}</h3>
                 <span class="lib-section-count">{spotifyLibrary.followed_artists.length}</span>
+                <div class="saved-album-view-switch" role="group" aria-label={$t('app.artists_view_label')}>
+                  {#each [['grid', 'app.view_grid'], ['list', 'app.view_list']] as [mode, label]}
+                    <button class:active={artistsView === mode} aria-pressed={artistsView === mode} on:click={() => chooseView('artists', mode)}>{$t(label)}</button>
+                  {/each}
+                </div>
                 <div class="discover-section-rule"></div>
               </div>
-              {#if !libArtistsCollapsed}
+              {#if !libArtistsCollapsed && artistsView === 'list'}
+                <SpotifyItemList items={artistItems} mode="list" on:open={(event) => openArtistFromUrl(event.detail.url)} />
+              {:else if !libArtistsCollapsed}
               <div class="discover-grid">
                 {#each spotifyLibrary.followed_artists as ar}
                   <!-- svelte-ignore a11y-click-events-have-key-events -->
@@ -5550,7 +5649,7 @@
                   <div class="discovery-card lib-card" on:click={() => openArtistFromUrl(ar.url)}>
                     <div class="discovery-artwork-wrapper lib-artist-art">
                       {#if ar.image_url}
-                        <img src={ar.image_url} alt={ar.name} class="discovery-artwork" loading="lazy" />
+                        <img src={ar.image_url} alt={ar.name} class="discovery-artwork" loading="lazy" use:thumbFallback />
                       {:else}
                         <div class="lib-art-fallback">🎤</div>
                       {/if}
@@ -5588,12 +5687,12 @@
           <p style="opacity: 0.6;">{$t('app.connect_your_apple_music_account_in')}</p>
           <button on:click={() => { showSettings = true; }} style="margin-top: 8px; font-size: 12px;">{$t('app.open_settings')}</button>
         </div>
-      {:else if appleLibraryLoading}
+      {:else if appleLibraryLoading && !appleLibrary}
         <div class="discover-empty" style="margin-top: 24px;">
           <div style="font-size: 28px; margin-bottom: 12px; opacity: 0.4;">⏳</div>
           <p style="opacity: 0.5;">{$t('app.loading_your_apple_music_library')}</p>
         </div>
-      {:else if appleLibraryError}
+      {:else if appleLibraryError && !appleLibrary}
         <div class="discover-empty" style="margin-top: 24px;">
           <div style="font-size: 28px; margin-bottom: 12px; opacity: 0.4;">⚠️</div>
           <p style="opacity: 0.7; color: var(--error-color);">{appleLibraryError}</p>
@@ -5606,7 +5705,7 @@
             <div class="discover-section-header">
               <h3 class="discover-section-title">{$t('app.your_music')}</h3>
               <div class="discover-section-rule"></div>
-              <button class="lib-refresh-btn" on:click={loadAppleMusicLibrary} disabled={appleLibraryLoading} title="{$t('app.refresh_library')}">↺</button>
+              <button class="lib-refresh-btn" class:busy={appleLibraryLoading} on:click={refreshAppleLibrary} aria-busy={appleLibraryLoading} title="{$t('app.refresh_library')}" aria-label={$t('app.refresh_library')}><RefreshIcon size={14} spinning={appleLibraryLoading} /></button>
             </div>
             <div class="discover-grid">
               <!-- Saved Songs card -->
@@ -5631,7 +5730,7 @@
                 <div class="discovery-card lib-card" on:click={() => downloadPlaylistUrl(pl.url)}>
                   <div class="discovery-artwork-wrapper">
                     {#if pl.image_url}
-                      <img src={pl.image_url} alt={pl.name} class="discovery-artwork" loading="lazy" />
+                      <img src={pl.image_url} alt={pl.name} class="discovery-artwork" loading="lazy" use:thumbFallback />
                     {:else}
                       <div class="lib-art-fallback">♫</div>
                     {/if}
@@ -5662,7 +5761,7 @@
                   <div class="discovery-card lib-card" on:click={() => downloadPlaylistUrl(pl.url)}>
                     <div class="discovery-artwork-wrapper">
                       {#if pl.image_url}
-                        <img src={pl.image_url} alt={pl.name} class="discovery-artwork" loading="lazy" />
+                        <img src={pl.image_url} alt={pl.name} class="discovery-artwork" loading="lazy" use:thumbFallback />
                       {:else}
                         <div class="lib-art-fallback">♫</div>
                       {/if}
@@ -6035,7 +6134,7 @@
                   <!-- svelte-ignore a11y-no-static-element-interactions -->
                   <div class="discovery-card" on:click={() => handleDiscoveryClick(item.url)}>
                     <div class="discovery-artwork-wrapper">
-                      <img src={item.artwork_url} alt={item.name} class="discovery-artwork" loading="lazy" />
+                      <img src={item.artwork_url} alt={item.name} class="discovery-artwork" loading="lazy" use:thumbFallback />
                       <div class="discovery-play-overlay">
                         <svg width="32" height="32" viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z"/></svg>
                       </div>
@@ -6076,7 +6175,7 @@
                   <!-- svelte-ignore a11y-no-static-element-interactions -->
                   <div class="discovery-card" on:click={() => handleDiscoveryClick(item.url)}>
                     <div class="discovery-artwork-wrapper">
-                      <img src={item.artwork_url} alt={item.name} class="discovery-artwork" loading="lazy" />
+                      <img src={item.artwork_url} alt={item.name} class="discovery-artwork" loading="lazy" use:thumbFallback />
                       <div class="discovery-play-overlay">
                         <svg width="32" height="32" viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z"/></svg>
                       </div>
@@ -11025,6 +11124,12 @@
     white-space: nowrap;
   }
 
+  .saved-album-view-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 8px; background: oklch(var(--surf-tint-l) var(--tint-c) var(--tint-h) / 0.06); }
+  .saved-album-view-switch button { padding: 5px 9px; border: 0; border-radius: 6px; background: transparent; color: inherit; opacity: .58; font-size: 10px; cursor: pointer; }
+  .saved-album-view-switch button.active { background: oklch(var(--surf-tint-l) var(--tint-c) var(--tint-h) / 0.14); color: var(--accent-color); opacity: 1; }
+  .saved-album-view-switch button:hover { opacity: 1; }
+  .saved-album-view-switch button:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; opacity: 1; }
+
   .discover-section-rule {
     flex: 1;
     height: 1px;
@@ -11201,6 +11306,15 @@
     flex: 1;
     overflow-y: auto;
     min-height: 0;
+    /* Air under the format bar, and a short fade so content scrolling under
+       it is cut softly instead of touching the buttons. The top padding keeps
+       the first row clear of the fade at scroll 0. */
+    margin-top: 0.4rem;
+    padding-top: 0.75rem;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 0.75rem);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 0.75rem);
+    /* Room for the (overlay) scrollbar so it never sits on top of the tiles. */
+    padding-right: 0.75rem;
     padding-bottom: 16px;
     scrollbar-width: thin;
     scrollbar-color: oklch(var(--surf-tint-l) var(--tint-c) var(--tint-h) / 0.15) transparent;
@@ -11235,54 +11349,31 @@
     background: oklch(var(--surf-tint-l) var(--tint-c) var(--tint-h) / 0.05);
   }
 
-  .lib-sync-pill {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    background: rgba(0, 0, 0, 0.6);
-    border: 1px solid oklch(var(--bord-tint-l) var(--tint-c) var(--tint-h) / 0.15);
-    border-radius: 50%;
-    color: oklch(var(--text-tint-l) var(--tint-c) var(--tint-h) / 0.5);
-    width: 24px;
-    height: 24px;
-    font-size: 13px;
-    line-height: 1;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    opacity: 0;
-    transition: opacity 0.2s ease, color 0.2s ease, border-color 0.2s ease;
-    padding: 0;
-  }
-
-  .lib-card:hover .lib-sync-pill {
-    opacity: 1;
-  }
-
-  .lib-sync-pill.active {
-    opacity: 1;
-    color: #1ed760;
-    border-color: #1ed760;
-    background: rgba(30, 215, 96, 0.15);
-  }
-
   .lib-refresh-btn {
     background: none;
     border: 1px solid oklch(var(--bord-tint-l) var(--tint-c) var(--tint-h) / 0.15);
-    border-radius: 6px;
+    border-radius: 50%;
     color: oklch(var(--text-tint-l) var(--tint-c) var(--tint-h) / 0.5);
-    font-size: 14px;
-    padding: 2px 8px;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
     transition: all 0.2s ease;
     flex-shrink: 0;
   }
 
-  .lib-refresh-btn:hover:not(:disabled) {
+  .lib-refresh-btn:hover:not(:disabled),
+  .lib-refresh-btn.busy {
     color: var(--accent-color);
     border-color: var(--accent-color);
   }
+  .lib-refresh-btn.busy { cursor: progress; background: color-mix(in srgb, var(--accent-color) 14%, transparent); }
+  .lib-refresh-btn:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+
+  .lib-notice { min-height: 1.2em; margin: 2px 0 0; font-size: 11px; opacity: 0.7; }
 
   .lib-refresh-btn:disabled {
     opacity: 0.3;

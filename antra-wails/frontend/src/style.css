@@ -555,3 +555,22 @@ select:focus {
   outline: none;
   border-color: var(--accent-color);
 }
+
+/* Placeholder drawn by the thumbFallback action (lib/thumbFallback.ts) when a
+   cover image fails to load. It copies the <img>'s class, so size and radius
+   come from there; only the look is defined here. !important on display
+   because the copied class (e.g. .discovery-artwork) is scoped and more
+   specific than this rule. */
+.thumb-fallback {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: oklch(var(--surf-tint-l) var(--tint-c) var(--tint-h) / 0.05);
+  color: oklch(var(--text-tint-l) var(--tint-c) var(--tint-h) / 0.3);
+}
+.thumb-fallback svg {
+  width: 42%;
+  max-width: 44px;
+  height: auto;
+}

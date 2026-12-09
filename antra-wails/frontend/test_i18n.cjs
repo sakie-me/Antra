@@ -184,7 +184,18 @@ for (const m of app.matchAll(/\$?\bt(?:r)?\(\s*'([a-z0-9_]+(?:\.[a-z0-9_]+)+)'/g
 const NAMESPACES = new Set(Object.keys(EN));
 const CATALOG_TS = fs.readFileSync(
   path.join(SRC_DIR, 'lib', 'settings-catalog.ts'), 'utf8');
-for (const src of [app, CATALOG_TS]) {
+/* The Spotify library views live in their own components (and the broken-image
+   fallback in a lib action); they resolve their labels with the same $t()/tr()
+   calls, so their literals count as "used" exactly like App.svelte's. */
+const SPOTIFY_VIEW_SOURCES = [
+  'SpotifyPlaylistFolder.svelte',
+  'SpotifySavedAlbumViews.svelte',
+  'MoveButtons.svelte',
+  'PlaylistSyncButton.svelte',
+  'SpotifyItemList.svelte',
+  path.join('lib', 'thumbFallback.ts'),
+].map((f) => fs.readFileSync(path.join(SRC_DIR, f), 'utf8'));
+for (const src of [app, CATALOG_TS, ...SPOTIFY_VIEW_SOURCES]) {
   for (const m of src.matchAll(/'([a-z0-9_]+(?:\.[a-z0-9_]+)+)'/g)) {
     if (NAMESPACES.has(m[1].split('.')[0])) used.add(m[1]);
   }
