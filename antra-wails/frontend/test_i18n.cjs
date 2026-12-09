@@ -193,6 +193,7 @@ const SPOTIFY_VIEW_SOURCES = [
   'MoveButtons.svelte',
   'PlaylistSyncButton.svelte',
   'SpotifyItemList.svelte',
+  'MirrorStatusModal.svelte',
   path.join('lib', 'thumbFallback.ts'),
 ].map((f) => fs.readFileSync(path.join(SRC_DIR, f), 'utf8'));
 for (const src of [app, CATALOG_TS, ...SPOTIFY_VIEW_SOURCES]) {

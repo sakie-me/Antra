@@ -16,6 +16,7 @@
   import { EventsOn, BrowserOpenURL, ClipboardGetText, ClipboardSetText } from '../wailsjs/runtime/runtime.js';
   import type { main } from '../wailsjs/go/models';
   import AntraLogo from './AntraLogo.svelte';
+  import MirrorStatusModal, { type MirrorStatusData } from './MirrorStatusModal.svelte';
   import SpotifyPlaylistFolder from './SpotifyPlaylistFolder.svelte';
   import SpotifySavedAlbumViews from './SpotifySavedAlbumViews.svelte';
   import { buildSpotifyPlaylistTree, sortPlaylistTree, snapshotOrder, type SpotifyAlbumItem, type SpotifyPlaylistFolder as SpotifyFolderNode } from './spotifyLibrary';
@@ -1486,12 +1487,26 @@
 
   let mirrorStatus: { overall: string; up: number; total: number; avgMs: number; updatedAt: string } | null = null;
   let mirrorStatusFailed = false;
+  // Full document, for the in-app status window (the chip only needs the summary).
+  let mirrorStatusRaw: MirrorStatusData | null = null;
+  let showMirrorStatus = false;
+  let mirrorStatusLoading = false;
+
+  async function refreshMirrorStatus() {
+    mirrorStatusLoading = true;
+    try { await fetchMirrorStatus(); } finally { mirrorStatusLoading = false; }
+  }
+  function openMirrorStatus() {
+    showMirrorStatus = true;
+    refreshMirrorStatus();
+  }
 
   async function fetchMirrorStatus() {
     try {
       const res = await fetch(STATUS_JSON_URL, { cache: 'no-store' });
       if (!res.ok) throw new Error(String(res.status));
       const d = await res.json();
+      mirrorStatusRaw = d;
       const meta = d.meta || {};
       mirrorStatus = {
         overall: d.overall || 'unknown',
@@ -5268,7 +5283,7 @@
       <div class="source-health-bar">
         <button
           class="mirror-status-chip {mirrorStatusTone}"
-          on:click={() => BrowserOpenURL(STATUS_PAGE_URL)}
+          on:click={openMirrorStatus}
           title={mirrorStatusTitle}
         >
           <span class="mirror-status-dot"></span>
@@ -6282,6 +6297,18 @@
     </div>
     <button class="sponsor-toast-close" on:click={dismissSponsorToast} title="{$t('common.dismiss')}">×</button>
   </div>
+{/if}
+
+<!-- ── Mirror status (in-app copy of the public status page) ───────────────── -->
+{#if showMirrorStatus}
+  <MirrorStatusModal
+    data={mirrorStatusRaw}
+    failed={mirrorStatusFailed}
+    loading={mirrorStatusLoading}
+    on:close={() => (showMirrorStatus = false)}
+    on:reload={refreshMirrorStatus}
+    on:openBrowser={() => BrowserOpenURL(STATUS_PAGE_URL)}
+  />
 {/if}
 
 <!-- ── Album Availability Studio ─────────────────────────────────────────── -->
