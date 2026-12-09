@@ -44,6 +44,8 @@ export function GetAppleMusicLibrary():Promise<string>;
 
 export function GetArtistDiscography(arg1:string):Promise<string>;
 
+export function GetCachedSpotifyLibrary():Promise<string>;
+
 export function GetConfig():Promise<main.Config>;
 
 export function GetDeviceAccountStatus():Promise<main.DeviceAccountStatus>;

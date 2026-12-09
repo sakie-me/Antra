@@ -1132,10 +1132,11 @@ func unwrapDiscographyJSON(out []byte) string {
 	return string(result)
 }
 
-// GetSpotifyLibrary returns the user's Spotify library (Liked Songs + playlists).
-// Requires spotify_sp_dc to be configured.
+// fetchSpotifyLibrary asks the backend for the user's Spotify library (Liked
+// Songs + playlists). Requires spotify_sp_dc to be configured. GetSpotifyLibrary
+// (library_cache.go) wraps it and keeps the last good answer on disk.
 // Returns a JSON string: the library object or {"error":"..."}.
-func (a *App) GetSpotifyLibrary() string {
+func (a *App) fetchSpotifyLibrary() string {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 

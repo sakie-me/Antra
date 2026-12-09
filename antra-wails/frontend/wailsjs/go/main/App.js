@@ -86,6 +86,10 @@ export function GetArtistDiscography(arg1) {
   return window['go']['main']['App']['GetArtistDiscography'](arg1);
 }
 
+export function GetCachedSpotifyLibrary() {
+  return window['go']['main']['App']['GetCachedSpotifyLibrary']();
+}
+
 export function GetConfig() {
   return window['go']['main']['App']['GetConfig']();
 }
