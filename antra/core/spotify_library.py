@@ -361,6 +361,7 @@ class SpotifyLibraryClient:
     # ── Playlists via libraryV3 ───────────────────────────────────────────────
 
     _count_keys_logged = False
+    _album_keys_logged = False
 
     @staticmethod
     def _extract_count(*objs) -> int:
@@ -402,11 +403,12 @@ class SpotifyLibraryClient:
         all_playlists: list = []
         seen_ids: set = set()
 
-        # BFS queue: None = root level, string = folder URI to descend into
-        folders_to_visit: list = [None]
+        # BFS queue: (folder URI, path) where None URI is the library root.
+        # Keep the path so the UI can recreate Spotify's folder tree.
+        folders_to_visit: list[tuple[Optional[str], list[dict[str, str]]]] = [(None, [])]
 
         while folders_to_visit:
-            folder_uri = folders_to_visit.pop(0)
+            folder_uri, folder_path = folders_to_visit.pop(0)
             offset = 0
             limit = 50
 
@@ -451,7 +453,13 @@ class SpotifyLibraryClient:
                         # Folder: queue for descent
                         if type_name == "Folder" or ":folder:" in uri:
                             if uri:
-                                folders_to_visit.append(uri)
+                                folder_name_value = data_obj.get("name") or data_obj.get("title") or ""
+                                folder_name = folder_name_value.strip() if isinstance(folder_name_value, str) else ""
+                                # An empty name is left empty: the UI shows a
+                                # translated "Unnamed folder" instead of a
+                                # hardcoded English word.
+                                child_path = folder_path + [{"id": uri, "name": folder_name}]
+                                folders_to_visit.append((uri, child_path))
                             continue
 
                         if type_name != "Playlist":
@@ -502,6 +510,7 @@ class SpotifyLibraryClient:
                             "owner_id": owner_id,
                             "is_algorithmic": is_algo,
                             "description": description,
+                            "folder_path": folder_path,
                         })
                     except Exception as item_err:
                         logger.debug("[SpotifyLibrary] skipping item: %s", item_err)
@@ -511,10 +520,8 @@ class SpotifyLibraryClient:
                     break
                 offset += limit
 
-        # Algorithmic playlists first, then personal alphabetically
-        all_playlists.sort(
-            key=lambda p: (0 if p["is_algorithmic"] else 1, p["name"].lower())
-        )
+        # Keep Spotify's ordering; the UI separates mixes and renders personal
+        # playlists under their original folder paths.
         return all_playlists
 
     # ── Saved albums via libraryV3 ────────────────────────────────────────────
@@ -571,12 +578,23 @@ class SpotifyLibraryClient:
 
                     # Artists — albums use artists.items[].profile.name
                     artist_names = []
+                    # Structured list too: names can contain commas
+                    # ("Tyler, The Creator"), so the UI must not split the
+                    # joined string below to find the primary artist.
+                    artist_refs: list = []
                     artists_obj = data_obj.get("artists") or {}
                     for a in (artists_obj.get("items") or []):
                         prof = (a.get("profile") or a)
                         nm = prof.get("name")
                         if nm:
                             artist_names.append(nm)
+                            a_uri = a.get("uri") or prof.get("uri") or ""
+                            a_id = (
+                                a_uri[len("spotify:artist:"):]
+                                if isinstance(a_uri, str) and a_uri.startswith("spotify:artist:")
+                                else ""
+                            )
+                            artist_refs.append({"id": a_id, "name": nm})
                     artist_str = ", ".join(artist_names)
 
                     # Cover art — coverArt.sources[].url
@@ -592,6 +610,44 @@ class SpotifyLibraryClient:
                     date_obj = data_obj.get("date") or {}
                     if isinstance(date_obj, dict):
                         year = date_obj.get("year")
+                        if not isinstance(year, int):
+                            iso = date_obj.get("isoString")
+                            year = int(iso[:4]) if isinstance(iso, str) and iso[:4].isdigit() else None
+
+                    # These fields are present on some libraryV3 response
+                    # variants. Keep them optional because Spotify omits them
+                    # for some album items, and only ever pass plain values on:
+                    # a non-string type would otherwise reach the UI as
+                    # "[object Object]".
+                    raw_type = data_obj.get("albumType") or data_obj.get("type")
+                    album_type = (
+                        raw_type.strip().lower()
+                        if isinstance(raw_type, str) and raw_type.strip()
+                        else None
+                    )
+                    tracks_obj = data_obj.get("tracksV2") or data_obj.get("tracks") or {}
+                    track_count = None
+                    if isinstance(tracks_obj, dict):
+                        for count_key in ("totalCount", "total"):
+                            count_val = tracks_obj.get(count_key)
+                            # `or` would turn a real 0 into "missing".
+                            if isinstance(count_val, int) and not isinstance(count_val, bool) and count_val >= 0:
+                                track_count = count_val
+                                break
+
+                    added_obj = element.get("addedAt")
+                    added_at = added_obj.get("isoString") if isinstance(added_obj, dict) else added_obj
+                    if not isinstance(added_at, str) or not added_at:
+                        added_at = None
+
+                    # One-off debug line: shows which fields Spotify really
+                    # sends for albums (year / track count / date added).
+                    if not SpotifyLibraryClient._album_keys_logged:
+                        SpotifyLibraryClient._album_keys_logged = True
+                        logger.debug(
+                            "[SpotifyLibrary] album payload keys=%s element keys=%s",
+                            list(data_obj.keys()), list(element.keys()),
+                        )
 
                     albums.append({
                         "id": album_id,
@@ -599,7 +655,11 @@ class SpotifyLibraryClient:
                         "url": f"https://open.spotify.com/album/{album_id}",
                         "image_url": image_url,
                         "artists": artist_str,
+                        "artist_list": artist_refs,
                         "year": year,
+                        "album_type": album_type,
+                        "track_count": track_count,
+                        "added_at": added_at,
                     })
                 except Exception as item_err:
                     logger.debug("[SpotifyLibrary] skipping album item: %s", item_err)
@@ -836,7 +896,9 @@ class SpotifyLibraryClient:
                     ...
                 ],
                 "saved_albums": [
-                    {"id", "name", "url", "image_url", "artists", "year"},
+                    {"id", "name", "url", "image_url", "artists",
+                     "artist_list": [{"id", "name"}], "year",
+                     "album_type", "track_count", "added_at"},
                     ...
                 ],
                 "followed_artists": [
